@@ -130,6 +130,10 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   // Gateways, firmware, snapshots, routes, DNSBL allowlist, alias contents
   list_gateways: '24.1',
   update_gateway: '24.1',
+  create_gateway: '24.1',
+  delete_gateway: '24.1',
+  // firewall/filter/move_rule_before: MVC rule ordering
+  move_firewall_rule: '24.7',
   list_gateway_groups: '26.7',
   create_gateway_group: '26.7',
   update_gateway_group: '26.7',

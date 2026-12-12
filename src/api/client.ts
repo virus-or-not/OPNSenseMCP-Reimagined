@@ -113,6 +113,10 @@ export class OPNSenseAPIClient {
      */
     readOnly?: boolean;
   }) {
+    // "http://fw/" + "/api" would become "http://fw//api/...": the key still
+    // authenticates, but no ACL pattern matches the doubled slash, so every
+    // call fails with 403 while curl to the same URL works.
+    this.config.host = config.host.replace(/\/+$/, '');
     this.debugMode = config.debugMode || false;
     this.dryRun = config.dryRun || false;
     this.readOnly = config.readOnly || false;

@@ -89,6 +89,45 @@ export const routingTools: ToolEntry[] = [
   },
   {
     definition: {
+      name: 'create_gateway',
+      description: "Create a gateway and apply (System > Gateways). Typical use: a next hop for policy routing, referenced by a firewall rule's gateway. Leave defaultGateway off unless this should become the firewall's own default route. Monitoring is off by default, so the gateway is never marked down and policy-routed traffic is never silently moved to another gateway.",
+      inputSchema: {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Gateway name: letters, digits, underscore (e.g. MIHOMO)" },
+          "interface": { "type": "string", "description": "Interface identifier the gateway is reached on: wan, lan, opt1, ... (not the description)" },
+          "address": { "type": "string", "description": "Gateway IP address" },
+          "ipprotocol": { "type": "string", "enum": ["inet", "inet6"], "description": "Address family (default inet)" },
+          "description": { "type": "string", "description": "Description" },
+          "monitorDisable": { "type": "boolean", "description": "Turn gateway monitoring off (OPNsense default: off)" },
+          "monitor": { "type": "string", "description": "Monitor IP for dpinger ('' = the gateway itself)" },
+          "defaultGateway": { "type": "boolean", "description": "Upstream gateway: candidate for the firewall's default route (default false)" },
+          "farGateway": { "type": "boolean", "description": "Gateway outside the interface subnet (default false)" },
+          "priority": { "type": "number", "description": "Priority, lower wins (1-255, default 255)" },
+          "weight": { "type": "number", "description": "Weight in a load-balancing group (1-5)" },
+          "disabled": { "type": "boolean", "description": "Create disabled (default false)" }
+        },
+        "required": ["name", "interface", "address"]
+      }
+    },
+    handler: resourceToolsHandler,
+  },
+  {
+    definition: {
+      name: 'delete_gateway',
+      description: "Delete a configured gateway and apply. OPNsense refuses while an interface, gateway group or static route uses it, but does NOT check firewall rules: check list_firewall_rules for rules whose gateway is this one first.",
+      inputSchema: {
+        "type": "object",
+        "properties": {
+          "gateway": { "type": "string", "description": "Gateway name or uuid" }
+        },
+        "required": ["gateway"]
+      }
+    },
+    handler: resourceToolsHandler,
+  },
+  {
+    definition: {
       name: 'list_gateway_groups',
       description: "Gateway groups (failover/load balancing) with their tiers and trigger",
       inputSchema: {

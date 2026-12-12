@@ -35,7 +35,7 @@ describe('interface overview', () => {
   it('falls back to the diagnostics endpoints before 24.1', async () => {
     const client = { get: jest.fn(async (p: string) => {
       if (p === '/interfaces/overview/interfaces_info') throw new Error('Endpoint not found');
-      if (p === '/diagnostics/interface/getInterfaceNames') return { em0: 'LAN' };
+      if (p === '/diagnostics/interface/get_interface_names') return { em0: 'LAN' };
       return {};
     }) };
     const list = await new InterfaceConfigResource(client as any).listOverview();

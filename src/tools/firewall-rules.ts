@@ -8,7 +8,26 @@
 import { ErrorCode, McpError } from '@modelcontextprotocol/sdk/types.js';
 import { strictFlag } from '../utils/flag.js';
 import { statusHandler } from './shared.js';
+import { InterfaceMapper } from '../utils/interface-mapper.js';
 import type { ToolEntry } from './types.js';
+
+/** OPNsense address family: inet (IPv4), inet6 (IPv6) or inet46 (both). */
+function ipProtocol(value: unknown): string {
+  const v = String(value).trim().toLowerCase();
+  if (!['inet', 'inet6', 'inet46'].includes(v)) {
+    throw new McpError(ErrorCode.InvalidParams, `ipprotocol must be inet, inet6 or inet46, got "${value}"`);
+  }
+  return v;
+}
+
+/** Rule sequence: an integer 1-999999 (OPNsense FilterSequenceField). */
+function sequenceValue(value: unknown): string {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 999999) {
+    throw new McpError(ErrorCode.InvalidParams, `sequence must be an integer between 1 and 999999, got "${value}"`);
+  }
+  return String(n);
+}
 
 export const firewallRulesTools: ToolEntry[] = [
   {
@@ -84,7 +103,12 @@ export const firewallRulesTools: ToolEntry[] = [
           destinationNot: { type: 'boolean', description: 'Invert the destination match: match anything that is NOT `destination`. E.g. destination=<alias of all local networks> + destinationNot=true means "to the Internet"', default: false },
           destinationPort: { type: 'string', description: 'Destination port (for TCP/UDP)' },
           description: { type: 'string', description: 'Rule description' },
-          enabled: { type: 'boolean', description: 'Enable rule', default: true }
+          enabled: { type: 'boolean', description: 'Enable rule', default: true },
+          gateway: { type: 'string', description: 'Policy routing: send matching traffic to this gateway (gateway name, e.g. "MIHOMO", or a gateway group). Omit for the routing table default.' },
+          sequence: { type: 'number', description: 'Evaluation position among rules of the same kind (interface/group/floating): lower is evaluated first. Omit to append after the last rule (OPNsense uses highest + 100). Check list_firewall_rule_order first; to place a rule right before an existing one, create it and then use move_firewall_rule.' },
+          log: { type: 'boolean', description: 'Log packets matching this rule', default: false },
+          quick: { type: 'boolean', description: 'Quick: stop evaluating at the first match (OPNsense default). false = last match wins', default: true },
+          ipprotocol: { type: 'string', description: 'Address family', enum: ['inet', 'inet6', 'inet46'], default: 'inet' }
         },
         required: ['action', 'interface', 'direction', 'protocol', 'source', 'destination']
       }
@@ -108,7 +132,7 @@ export const firewallRulesTools: ToolEntry[] = [
           action: args.action as string,
           interface: args.interface as string,
           direction: args.direction as string,
-          ipprotocol: 'inet',  // Default to IPv4
+          ipprotocol: args.ipprotocol === undefined ? 'inet' : ipProtocol(args.ipprotocol),
           protocol: args.protocol as string,
           source_net: args.source as string,
           source_not: args.sourceNot === undefined ? '0' : strictFlag(args.sourceNot, 'sourceNot'),
@@ -116,7 +140,11 @@ export const firewallRulesTools: ToolEntry[] = [
           destination_net: args.destination as string,
           destination_not: args.destinationNot === undefined ? '0' : strictFlag(args.destinationNot, 'destinationNot'),
           destination_port: args.destinationPort as string || '',
-          description: args.description as string || ''
+          description: args.description as string || '',
+          gateway: args.gateway === undefined ? '' : String(args.gateway).trim(),
+          log: args.log === undefined ? '0' : strictFlag(args.log, 'log'),
+          quick: args.quick === undefined ? '1' : strictFlag(args.quick, 'quick'),
+          ...(args.sequence === undefined ? {} : { sequence: sequenceValue(args.sequence) })
         });
 
         return {
@@ -208,7 +236,14 @@ export const firewallRulesTools: ToolEntry[] = [
           destinationNot: { type: 'boolean', description: 'Invert the destination match (NOT destination)' },
           sourcePort: { type: 'string', description: 'New source port' },
           destinationPort: { type: 'string', description: 'New destination port' },
-          log: { type: 'boolean', description: 'Enable/disable logging for packets matching this rule' }
+          log: { type: 'boolean', description: 'Enable/disable logging for packets matching this rule' },
+          action: { type: 'string', description: 'New action', enum: ['pass', 'block', 'reject'] },
+          direction: { type: 'string', description: 'New direction', enum: ['in', 'out'] },
+          protocol: { type: 'string', description: 'New protocol (any/tcp/udp/icmp/...)' },
+          ipprotocol: { type: 'string', description: 'New address family', enum: ['inet', 'inet6', 'inet46'] },
+          gateway: { type: 'string', description: 'Policy-routing gateway name or group; empty string removes it (routing table default)' },
+          sequence: { type: 'number', description: 'New evaluation position (lower first, among rules of the same kind). Prefer move_firewall_rule to place a rule before another one.' },
+          quick: { type: 'boolean', description: 'Quick: stop at first match' }
         },
         required: ['uuid']
       }
@@ -253,6 +288,27 @@ export const firewallRulesTools: ToolEntry[] = [
         if (args.log !== undefined) {
           updates.log = strictFlag(args.log, 'log');
         }
+        if (args.action !== undefined) {
+          updates.action = String(args.action);
+        }
+        if (args.direction !== undefined) {
+          updates.direction = String(args.direction);
+        }
+        if (args.protocol !== undefined) {
+          updates.protocol = InterfaceMapper.mapProtocol(String(args.protocol));
+        }
+        if (args.ipprotocol !== undefined) {
+          updates.ipprotocol = ipProtocol(args.ipprotocol);
+        }
+        if (args.gateway !== undefined) {
+          updates.gateway = String(args.gateway).trim();
+        }
+        if (args.sequence !== undefined) {
+          updates.sequence = sequenceValue(args.sequence);
+        }
+        if (args.quick !== undefined) {
+          updates.quick = strictFlag(args.quick, 'quick');
+        }
 
         await ctx.firewallRuleResource!.update(args.uuid as string, updates);
 
@@ -267,6 +323,37 @@ export const firewallRulesTools: ToolEntry[] = [
           ErrorCode.InvalidRequest,
           error.message
         );
+      }
+    },
+  },
+  {
+    definition: {
+      name: 'move_firewall_rule',
+      description: 'Move a rule so it is evaluated right before another rule (both must be the same kind: interface, group or floating), then apply. OPNsense renumbers sequences itself. Use list_firewall_rule_order to find the uuids and to check the result.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          uuid: { type: 'string', description: 'UUID of the rule to move' },
+          beforeUuid: { type: 'string', description: 'UUID of the rule it should come right before' }
+        },
+        required: ['uuid', 'beforeUuid']
+      }
+    },
+    handler: async (ctx, args) => {
+      await ctx.ensureInitialized();
+      if (!args || !args.uuid || !args.beforeUuid) {
+        throw new McpError(ErrorCode.InvalidRequest, 'uuid and beforeUuid are required');
+      }
+      try {
+        await ctx.firewallRuleResource!.moveBefore(String(args.uuid), String(args.beforeUuid));
+        return {
+          content: [{
+            type: 'text',
+            text: `Moved firewall rule ${args.uuid} before ${args.beforeUuid}`
+          }]
+        };
+      } catch (error: any) {
+        throw new McpError(ErrorCode.InvalidRequest, error.message);
       }
     },
   },

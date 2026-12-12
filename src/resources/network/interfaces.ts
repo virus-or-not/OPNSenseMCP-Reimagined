@@ -130,7 +130,7 @@ export class InterfaceConfigResource {
     // Get interface names
     let interfaceNames: Record<string, string> = {};
     try {
-      const namesResponse = await this.client.get('/diagnostics/interface/getInterfaceNames');
+      const namesResponse = await this.client.get('/diagnostics/interface/get_interface_names');
       if (namesResponse && typeof namesResponse === 'object') {
         interfaceNames = namesResponse;
       }

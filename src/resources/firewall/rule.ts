@@ -445,7 +445,10 @@ export class FirewallRuleResource {
       gateway: mappedRule.gateway || '',
       log: mappedRule.log || '0',
       description: mappedRule.description || '',
-      category: mappedRule.category || ''
+      category: mappedRule.category || '',
+      // Without a sequence OPNsense appends the rule (highest sequence + 100);
+      // send one only when the caller chose a position.
+      ...(mappedRule.sequence ? { sequence: String(mappedRule.sequence) } : {})
     };
 
     // Add the rule
@@ -510,7 +513,10 @@ export class FirewallRuleResource {
       return { uuid: response.uuid, success: true };
     }
 
-    throw new Error('Failed to create firewall rule: No UUID returned');
+    const validations = (response as any)?.validations;
+    throw new Error(validations
+      ? `OPNsense refused the rule: ${JSON.stringify(validations)}`
+      : 'Failed to create firewall rule: No UUID returned');
   }
 
   /**
@@ -569,6 +575,24 @@ export class FirewallRuleResource {
       }
     }
     return out;
+  }
+
+  /**
+   * Move a rule so it is evaluated right before another rule of the same
+   * kind (interface, group or floating), then apply. OPNsense renumbers the
+   * sequences itself (firewall/filter/move_rule_before, 24.7+).
+   */
+  async moveBefore(uuid: string, beforeUuid: string): Promise<boolean> {
+    requireUuid(uuid);
+    requireUuid(beforeUuid);
+    if (uuid === beforeUuid) throw new Error('A rule cannot be moved before itself.');
+    const res: any = await this.client.post(`/firewall/filter/move_rule_before/${uuid}/${beforeUuid}`, {});
+    if (isDryRunResponse(res)) return true;
+    if (res?.status !== 'ok') {
+      throw new Error(`OPNsense refused the move: ${JSON.stringify(res)}`);
+    }
+    await this.applyChanges();
+    return true;
   }
 
   /**

@@ -28,7 +28,7 @@ export const statusHandler: ToolHandler = async (ctx, args, name) => {
   }
 };
 
-// One handler for list_gateways, update_gateway, list_gateway_groups,
+// One handler for list_gateways, update_gateway, create_gateway, delete_gateway, list_gateway_groups,
 // create_gateway_group, update_gateway_group, delete_gateway_group,
 // list_routes, delete_route, reload_interface, check_firmware_updates,
 // update_firmware, get_firmware_update_progress, list_snapshots,
@@ -44,6 +44,13 @@ export const resourceToolsHandler: ToolHandler = async (ctx, args, name) => {
   const handlers: Record<string, () => Promise<unknown>> = {
     list_gateways: () => gw.list(),
     update_gateway: () => gw.update(req('gateway'), a),
+    create_gateway: () => gw.create({
+      name: req('name'), interface: req('interface'), address: req('address'),
+      ipprotocol: a.ipprotocol, description: a.description, monitorDisable: a.monitorDisable,
+      monitor: a.monitor, defaultGateway: a.defaultGateway, farGateway: a.farGateway,
+      priority: a.priority, weight: a.weight, disabled: a.disabled,
+    }),
+    delete_gateway: () => gw.delete(req('gateway')),
     list_gateway_groups: () => gw.listGroups(),
     create_gateway_group: () => gw.createGroup(group),
     update_gateway_group: () => gw.updateGroup(req('group'), group),

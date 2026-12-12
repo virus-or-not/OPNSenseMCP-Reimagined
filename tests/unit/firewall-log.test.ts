@@ -14,7 +14,7 @@ function fakeClient(log: any[], names: any = { 'vlan0.200': 'IoT', igc0: 'WAN' }
   return {
     get: jest.fn(async (path: string) => {
       if (path.startsWith('/diagnostics/firewall/log')) return log;
-      if (path === '/diagnostics/interface/getInterfaceNames') return names;
+      if (path === '/diagnostics/interface/get_interface_names') return names;
       throw new Error('unexpected ' + path);
     }),
     post: jest.fn(async () => states),

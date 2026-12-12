@@ -211,6 +211,34 @@
             "type": "boolean",
             "description": "Enable rule",
             "default": true
+          },
+          "gateway": {
+            "type": "string",
+            "description": "Policy routing: send matching traffic to this gateway (gateway name, e.g. \"MIHOMO\", or a gateway group). Omit for the routing table default."
+          },
+          "sequence": {
+            "type": "number",
+            "description": "Evaluation position among rules of the same kind (interface/group/floating): lower is evaluated first. Omit to append after the last rule (OPNsense uses highest + 100). Check list_firewall_rule_order first; to place a rule right before an existing one, create it and then use move_firewall_rule."
+          },
+          "log": {
+            "type": "boolean",
+            "description": "Log packets matching this rule",
+            "default": false
+          },
+          "quick": {
+            "type": "boolean",
+            "description": "Quick: stop evaluating at the first match (OPNsense default). false = last match wins",
+            "default": true
+          },
+          "ipprotocol": {
+            "type": "string",
+            "description": "Address family",
+            "enum": [
+              "inet",
+              "inet6",
+              "inet46"
+            ],
+            "default": "inet"
           }
         },
         "required": [
@@ -306,10 +334,73 @@
           "log": {
             "type": "boolean",
             "description": "Enable/disable logging for packets matching this rule"
+          },
+          "action": {
+            "type": "string",
+            "description": "New action",
+            "enum": [
+              "pass",
+              "block",
+              "reject"
+            ]
+          },
+          "direction": {
+            "type": "string",
+            "description": "New direction",
+            "enum": [
+              "in",
+              "out"
+            ]
+          },
+          "protocol": {
+            "type": "string",
+            "description": "New protocol (any/tcp/udp/icmp/...)"
+          },
+          "ipprotocol": {
+            "type": "string",
+            "description": "New address family",
+            "enum": [
+              "inet",
+              "inet6",
+              "inet46"
+            ]
+          },
+          "gateway": {
+            "type": "string",
+            "description": "Policy-routing gateway name or group; empty string removes it (routing table default)"
+          },
+          "sequence": {
+            "type": "number",
+            "description": "New evaluation position (lower first, among rules of the same kind). Prefer move_firewall_rule to place a rule before another one."
+          },
+          "quick": {
+            "type": "boolean",
+            "description": "Quick: stop at first match"
           }
         },
         "required": [
           "uuid"
+        ]
+      }
+    },
+    {
+      "name": "move_firewall_rule",
+      "description": "Move a rule so it is evaluated right before another rule (both must be the same kind: interface, group or floating), then apply. OPNsense renumbers sequences itself. Use list_firewall_rule_order to find the uuids and to check the result.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "UUID of the rule to move"
+          },
+          "beforeUuid": {
+            "type": "string",
+            "description": "UUID of the rule it should come right before"
+          }
+        },
+        "required": [
+          "uuid",
+          "beforeUuid"
         ]
       }
     },
@@ -1095,6 +1186,88 @@
           "lossHigh": {
             "type": "number",
             "description": "Loss down threshold, %"
+          }
+        },
+        "required": [
+          "gateway"
+        ]
+      }
+    },
+    {
+      "name": "create_gateway",
+      "description": "Create a gateway and apply (System > Gateways). Typical use: a next hop for policy routing, referenced by a firewall rule's gateway. Leave defaultGateway off unless this should become the firewall's own default route. Monitoring is off by default, so the gateway is never marked down and policy-routed traffic is never silently moved to another gateway.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Gateway name: letters, digits, underscore (e.g. MIHOMO)"
+          },
+          "interface": {
+            "type": "string",
+            "description": "Interface identifier the gateway is reached on: wan, lan, opt1, ... (not the description)"
+          },
+          "address": {
+            "type": "string",
+            "description": "Gateway IP address"
+          },
+          "ipprotocol": {
+            "type": "string",
+            "enum": [
+              "inet",
+              "inet6"
+            ],
+            "description": "Address family (default inet)"
+          },
+          "description": {
+            "type": "string",
+            "description": "Description"
+          },
+          "monitorDisable": {
+            "type": "boolean",
+            "description": "Turn gateway monitoring off (OPNsense default: off)"
+          },
+          "monitor": {
+            "type": "string",
+            "description": "Monitor IP for dpinger ('' = the gateway itself)"
+          },
+          "defaultGateway": {
+            "type": "boolean",
+            "description": "Upstream gateway: candidate for the firewall's default route (default false)"
+          },
+          "farGateway": {
+            "type": "boolean",
+            "description": "Gateway outside the interface subnet (default false)"
+          },
+          "priority": {
+            "type": "number",
+            "description": "Priority, lower wins (1-255, default 255)"
+          },
+          "weight": {
+            "type": "number",
+            "description": "Weight in a load-balancing group (1-5)"
+          },
+          "disabled": {
+            "type": "boolean",
+            "description": "Create disabled (default false)"
+          }
+        },
+        "required": [
+          "name",
+          "interface",
+          "address"
+        ]
+      }
+    },
+    {
+      "name": "delete_gateway",
+      "description": "Delete a configured gateway and apply. OPNsense refuses while an interface, gateway group or static route uses it, but does NOT check firewall rules: check list_firewall_rules for rules whose gateway is this one first.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "gateway": {
+            "type": "string",
+            "description": "Gateway name or uuid"
           }
         },
         "required": [
@@ -3978,6 +4151,7 @@
     "create_firewall_rule",
     "create_firewall_preset",
     "update_firewall_rule",
+    "move_firewall_rule",
     "delete_firewall_rule",
     "toggle_firewall_rule",
     "toggle_firewall_rule_log",
@@ -4013,6 +4187,8 @@
     "delete_packet_capture",
     "list_gateways",
     "update_gateway",
+    "create_gateway",
+    "delete_gateway",
     "list_gateway_groups",
     "create_gateway_group",
     "update_gateway_group",
@@ -4136,6 +4312,7 @@
     "create_firewall_rule",
     "create_firewall_preset",
     "update_firewall_rule",
+    "move_firewall_rule",
     "delete_firewall_rule",
     "toggle_firewall_rule",
     "toggle_firewall_rule_log",
@@ -4171,6 +4348,8 @@
     "delete_packet_capture",
     "list_gateways",
     "update_gateway",
+    "create_gateway",
+    "delete_gateway",
     "list_gateway_groups",
     "create_gateway_group",
     "update_gateway_group",
@@ -4322,6 +4501,9 @@
       "update_firewall_rule": {
         "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
       },
+      "move_firewall_rule": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
       "delete_firewall_rule": {
         "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
       },
@@ -4425,6 +4607,12 @@
         "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
       },
       "update_gateway": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "create_gateway": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "delete_gateway": {
         "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
       },
       "list_gateway_groups": {
@@ -4819,6 +5007,9 @@
       "update_firewall_rule": {
         "error": "MCP error -32600: MCP error -32600: Tool 'update_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
       },
+      "move_firewall_rule": {
+        "error": "MCP error -32600: MCP error -32600: Tool 'move_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+      },
       "delete_firewall_rule": {
         "error": "MCP error -32600: MCP error -32600: Tool 'delete_firewall_rule' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
       },
@@ -4923,6 +5114,12 @@
       },
       "update_gateway": {
         "error": "MCP error -32600: MCP error -32600: Tool 'update_gateway' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+      },
+      "create_gateway": {
+        "error": "MCP error -32600: MCP error -32600: Tool 'create_gateway' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+      },
+      "delete_gateway": {
+        "error": "MCP error -32600: MCP error -32600: Tool 'delete_gateway' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
       },
       "list_gateway_groups": {
         "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
@@ -5325,6 +5522,9 @@
       "update_firewall_rule": {
         "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
       },
+      "move_firewall_rule": {
+        "error": "MCP error -32600: MCP error -32600: uuid and beforeUuid are required"
+      },
       "delete_firewall_rule": {
         "error": "MCP error -32600: MCP error -32600: uuid parameter is required"
       },
@@ -5512,6 +5712,12 @@
         ]
       },
       "update_gateway": {
+        "error": "MCP error -32600: MCP error -32600: gateway is required"
+      },
+      "create_gateway": {
+        "error": "MCP error -32600: MCP error -32600: name is required"
+      },
+      "delete_gateway": {
         "error": "MCP error -32600: MCP error -32600: gateway is required"
       },
       "list_gateway_groups": {

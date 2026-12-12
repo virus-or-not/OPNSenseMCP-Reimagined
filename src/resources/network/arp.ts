@@ -44,7 +44,7 @@ export class ArpTableResource {
       }
 
       // OPNsense exposes ARP table through diagnostics interface
-      const response = await this.client.get('/diagnostics/interface/getArp');
+      const response = await this.client.get('/diagnostics/interface/get_arp');
 
       if (this.debugMode) {
         logger.debug('[ARP] Raw response:', JSON.stringify(response, null, 2));
@@ -69,7 +69,7 @@ export class ArpTableResource {
       
       // Try alternative endpoint
       try {
-        const altResponse = await this.client.post('/diagnostics/interface/searchArp', {
+        const altResponse = await this.client.post('/diagnostics/interface/search_arp', {
           current: 1,
           rowCount: 10000,
           sort: {},

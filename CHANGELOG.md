@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Policy routing and rule position on firewall rules.** `create_firewall_rule` takes `gateway`, `sequence`, `log`, `quick` and `ipprotocol` (`inet`/`inet6`/`inet46`); `update_firewall_rule` also changes `gateway` (empty removes it), `sequence`, `quick`, `action`, `direction`, `protocol` and `ipprotocol`. Without `sequence` OPNsense still appends the rule (highest + 100).
+- **`move_firewall_rule`**: place a rule right before another one of the same kind (`firewall/filter/move_rule_before`), then apply.
+- **`create_gateway` / `delete_gateway`** (`routing/settings/add_gateway`, `del_gateway`). Creating refuses a duplicate name and never sets the gateway as default unless asked. Deleting warns that OPNsense does not check firewall rules that use the gateway.
+
+### Fixed
+- **A trailing slash in `OPNSENSE_HOST` broke every call with 403.** `http://fw/` became `http://fw//api/...`: the key authenticates, but no ACL pattern matches the doubled slash. The host is now normalised.
+- **403 on OPNsense 26.7.x before ~26.7.10 for ARP, interface names and gateway groups** with least-privilege keys. The ACL there lists the snake_case paths (`get_arp*`, `search_arp*`, `get_interface_names`) and `routing/groupsettings/*`, and compares paths literally. The client now calls the snake_case endpoints (accepted by every release that has them) and falls back from `routing/group_settings` to `routing/groupsettings` on 403/404, remembering what worked.
+
 ## [1.1.0] - 2026-12-09
 
 Fixes from a full code review of 1.0.0, plus dependency updates. A minor release rather than a patch, because a few behaviours change: see "Upgrade notes".
