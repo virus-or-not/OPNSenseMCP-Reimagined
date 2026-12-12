@@ -190,18 +190,25 @@ export class GatewayResource {
 
   private async groupCall(action: string, body: unknown): Promise<any> {
     const bases = this.groupBase ? [this.groupBase] : ['/routing/group_settings', '/routing/groupsettings'];
-    let lastError: unknown;
+    let firstError: unknown;
     for (const base of bases) {
       try {
         const res = await this.client.post(`${base}/${action}`, body);
         this.groupBase = base;
         return res;
       } catch (e) {
-        lastError = e;
+        firstError ??= e;
         if (!(e instanceof OPNSenseAPIError && (e.statusCode === 403 || e.statusCode === 404))) throw e;
       }
     }
-    throw lastError;
+    // Both refused: report the first answer (usually 403), not the fallback's 404.
+    if (firstError instanceof OPNSenseAPIError && firstError.statusCode === 403) {
+      throw new OPNSenseAPIError(
+        'Forbidden: the API key lacks "System: Gateway Groups", or this release (26.7.x before ~26.7.10) '
+        + 'grants it on routing/groupsettings/* while the API only answers routing/group_settings/*; '
+        + 'update OPNsense or use a key with full access.', 403);
+    }
+    throw firstError;
   }
 
   async listGroups(): Promise<any[]> {

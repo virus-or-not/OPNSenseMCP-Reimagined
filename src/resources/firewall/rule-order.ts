@@ -79,17 +79,22 @@ export class RuleOrderResource {
   async list(opts: { interface?: string; unusedOnly?: boolean; includeAutomatic?: boolean } = {}): Promise<{
     rules: OrderedRule[]; note: string;
   }> {
+    // show_all makes search_rule merge each rule's pf counters into its row
+    // (same configd "filter rule stats" data as filter_util/rule_stats).
+    // 26.7.11 dropped the privilege that covered filter_util, so a
+    // least-privilege key only gets counters this way.
     const [rulesRes, statsRes]: any[] = await Promise.all([
-      this.client.post('/firewall/filter/search_rule', { current: 1, rowCount: -1 }),
+      this.client.post('/firewall/filter/search_rule', { current: 1, rowCount: -1, show_all: '1' }),
       this.client.get('/firewall/filter_util/rule_stats').catch(() => ({ stats: {} })),
     ]);
     const stats = statsRes?.stats ?? {};
+    const rowStats = (r: any) => (r && (r.packets !== undefined || r.states !== undefined) ? r : undefined);
     const rows = await this.completeRows(rulesRes?.rows ?? []);
     rows.sort((a, b) =>
       String(a.sort_order ?? '').localeCompare(String(b.sort_order ?? ''), 'en', { numeric: true }));
 
     let rules: OrderedRule[] = rows.map((r: any, i: number) => {
-      const st = stats[r.uuid];
+      const st = stats[r.uuid] ?? rowStats(r);
       return {
         position: i + 1,
         tier: tierOf(r.sort_order),

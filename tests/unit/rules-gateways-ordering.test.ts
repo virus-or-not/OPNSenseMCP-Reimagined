@@ -196,6 +196,16 @@ describe('GatewayResource: gateway group endpoint fallback (26.7.3 ACL)', () => 
     expect(c.calls).toEqual(['/routing/group_settings/search']);
   });
 
+  it('explains a 403 when neither spelling is allowed (26.7.3 ACL bug)', async () => {
+    const c = {
+      get: jest.fn(),
+      post: jest.fn(async (p: string) => {
+        throw p.startsWith('/routing/group_settings/') ? new OPNSenseAPIError('Forbidden', 403) : new OPNSenseAPIError('Endpoint not found', 404);
+      }),
+    };
+    await expect(new GatewayResource(c as any).listGroups()).rejects.toThrow(/System: Gateway Groups.*26\.7/);
+  });
+
   it('does not hide other errors behind the fallback', async () => {
     const c = { get: jest.fn(), post: jest.fn(async () => { throw new OPNSenseAPIError('Internal', 500); }) };
     await expect(new GatewayResource(c as any).listGroups()).rejects.toThrow(/Internal/);

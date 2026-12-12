@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **A trailing slash in `OPNSENSE_HOST` broke every call with 403.** `http://fw/` became `http://fw//api/...`: the key authenticates, but no ACL pattern matches the doubled slash. The host is now normalised.
+- **Rule counters missing on 26.7.11 with a least-privilege key.** 26.7.11 removed the legacy rules page and with it the only privilege that covered `firewall/filter_util/rule_stats`. `list_firewall_rule_order` now asks `search_rule` with `show_all`, which merges the same pf counters into each row (covered by `Firewall: Rules`), and uses `rule_stats` only when it is allowed.
+- **Clear error for gateway groups on 26.7.x before ~26.7.10**: that ACL grants `routing/groupsettings/*` while the API only answers `routing/group_settings/*`, so no least-privilege key can reach it; the error now says so instead of reporting the fallback's 404.
 - **403 on OPNsense 26.7.x before ~26.7.10 for ARP, interface names and gateway groups** with least-privilege keys. The ACL there lists the snake_case paths (`get_arp*`, `search_arp*`, `get_interface_names`) and `routing/groupsettings/*`, and compares paths literally. The client now calls the snake_case endpoints (accepted by every release that has them) and falls back from `routing/group_settings` to `routing/groupsettings` on 403/404, remembering what worked.
 
 ## [1.1.0] - 2026-12-09

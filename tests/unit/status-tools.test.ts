@@ -41,6 +41,20 @@ describe('RuleOrderResource', () => {
   });
 });
 
+describe('RuleOrderResource on 26.7.11 with a least-privilege key', () => {
+  it('asks search_rule for stats (show_all) and uses them when filter_util/rule_stats is forbidden', async () => {
+    const rows = [
+      { uuid: 'r1', sort_order: '400000.0000605', sequence: '605', enabled: '1', '%action': 'Pass', '%interface': 'LAN', packets: '42', states: '3' },
+      { uuid: 'r2', sort_order: '400000.0000608', sequence: '608', enabled: '1', '%action': 'Block', '%interface': 'LAN' },
+    ];
+    const post = jest.fn(async (_p: string, _b: any) => ({ rows }));
+    const get = jest.fn(async () => { throw new Error('Forbidden'); });
+    const { rules } = await new RuleOrderResource({ post, get } as any).list();
+    expect((post.mock.calls[0] as any[])[1]).toMatchObject({ show_all: '1' });
+    expect(rules.map(r => [r.uuid, r.packets, r.states])).toEqual([['r1', 42, 3], ['r2', null, null]]);
+  });
+});
+
 describe('RuleOrderResource on 25.1.5 - 26.1.0', () => {
   it('fetches the single-interface rules that search_rule without an interface leaves out', async () => {
     const floating = { uuid: 'float', sort_order: '200000.0000001', enabled: '1', description: 'floating' };
