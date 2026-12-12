@@ -10,9 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - **Policy routing and rule position on firewall rules.** `create_firewall_rule` takes `gateway`, `sequence`, `log`, `quick` and `ipprotocol` (`inet`/`inet6`/`inet46`); `update_firewall_rule` also changes `gateway` (empty removes it), `sequence`, `quick`, `action`, `direction`, `protocol` and `ipprotocol`. Without `sequence` OPNsense still appends the rule (highest + 100).
 - **`move_firewall_rule`**: place a rule right before another one of the same kind (`firewall/filter/move_rule_before`), then apply.
+- **Firewall categories**: `list_firewall_categories`, `create_firewall_category`, `update_firewall_category` (a rename is applied everywhere by OPNsense), `delete_firewall_category`. `create_firewall_rule` / `update_firewall_rule` take `categories` (names or uuids; `[]` clears), and `list_firewall_rules` adds `categoryNames`.
 - **`create_gateway` / `delete_gateway`** (`routing/settings/add_gateway`, `del_gateway`). Creating refuses a duplicate name and never sets the gateway as default unless asked. Deleting warns that OPNsense does not check firewall rules that use the gateway.
 
 ### Fixed
+- **Categories on new rules were silently dropped.** `create_firewall_rule` sent `category`, but the OPNsense field is `categories`. Rules with several categories also showed only the first one.
 - **A trailing slash in `OPNSENSE_HOST` broke every call with 403.** `http://fw/` became `http://fw//api/...`: the key authenticates, but no ACL pattern matches the doubled slash. The host is now normalised.
 - **Rule counters missing on 26.7.11 with a least-privilege key.** 26.7.11 removed the legacy rules page and with it the only privilege that covered `firewall/filter_util/rule_stats`. `list_firewall_rule_order` now asks `search_rule` with `show_all`, which merges the same pf counters into each row (covered by `Firewall: Rules`), and uses `rule_stats` only when it is allowed.
 - **Clear error for gateway groups on 26.7.x before ~26.7.10**: that ACL grants `routing/groupsettings/*` while the API only answers `routing/group_settings/*`, so no least-privilege key can reach it; the error now says so instead of reporting the fallback's 404.
