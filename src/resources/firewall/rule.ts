@@ -192,7 +192,7 @@ export class FirewallRuleResource {
             gateway: this.extractSelectedValue(rule.gateway) || '',
             log: rule.log || '0',
             description: rule.description || '',
-            category: this.extractSelectedValue(rule.categories) || ''
+            category: this.selectedKeys(rule.categories)
           };
         });
         
@@ -348,6 +348,19 @@ export class FirewallRuleResource {
   }
 
   /**
+   * All selected keys of a multi-select option object (or array), comma-joined.
+   * `categories` is a ModelRelationField with Multiple=Y.
+   */
+  private selectedKeys(optionObj: any): string {
+    if (Array.isArray(optionObj)) return optionObj.join(',');
+    if (!optionObj || typeof optionObj !== 'object') return String(optionObj ?? '');
+    return Object.entries(optionObj)
+      .filter(([, v]) => v && typeof v === 'object' && Number((v as any).selected) === 1)
+      .map(([k]) => k)
+      .join(',');
+  }
+
+  /**
    * Helper to extract selected value from OPNsense option objects
    */
   private extractSelectedValue(optionObj: any): string {
@@ -445,7 +458,7 @@ export class FirewallRuleResource {
       gateway: mappedRule.gateway || '',
       log: mappedRule.log || '0',
       description: mappedRule.description || '',
-      category: mappedRule.category || '',
+      categories: mappedRule.category || '',
       // Without a sequence OPNsense appends the rule (highest sequence + 100);
       // send one only when the caller chose a position.
       ...(mappedRule.sequence ? { sequence: String(mappedRule.sequence) } : {})

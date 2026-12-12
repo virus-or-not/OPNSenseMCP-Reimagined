@@ -12,6 +12,7 @@ import { vlansTools } from './vlans.js';
 import { firewallRulesTools } from './firewall-rules.js';
 import { firewallLogTools } from './firewall-log.js';
 import { firewallAliasesTools } from './firewall-aliases.js';
+import { firewallCategoriesTools } from './firewall-categories.js';
 import { backupsTools } from './backups.js';
 import { interfacesTools } from './interfaces.js';
 import { dhcpTools } from './dhcp.js';
@@ -60,6 +61,10 @@ export const TOOL_ORDER: readonly string[] = [
   'create_firewall_alias',
   'update_firewall_alias',
   'delete_firewall_alias',
+  'list_firewall_categories',
+  'create_firewall_category',
+  'update_firewall_category',
+  'delete_firewall_category',
   'create_backup',
   'list_backups',
   'restore_backup',
@@ -214,6 +219,7 @@ for (const t of [
   ...firewallRulesTools,
   ...firewallLogTools,
   ...firewallAliasesTools,
+  ...firewallCategoriesTools,
   ...backupsTools,
   ...interfacesTools,
   ...dhcpTools,

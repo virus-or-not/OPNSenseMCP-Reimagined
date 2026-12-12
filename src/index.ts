@@ -57,6 +57,7 @@ import { DhcpLeaseResource } from './resources/services/dhcp/leases.js';
 import { DnsBlocklistResource } from './resources/services/dns/blocklist.js';
 import { HAProxyResource } from './resources/services/haproxy/index.js';
 import { FirewallAliasResource } from './resources/firewall/alias.js';
+import { FirewallCategoryResource } from './resources/firewall/category.js';
 import { MacroRecorder } from './macro/index.js';
 import { ArpTableResource } from './resources/network/arp.js';
 import { FirewallLogResource } from './resources/diagnostics/firewall-log.js';
@@ -126,6 +127,7 @@ class OPNSenseMCPServer implements ToolContext {
   interfaceGroupResource: InterfaceGroupResource | null = null;
   haproxyResource: HAProxyResource | null = null;
   firewallAliasResource: FirewallAliasResource | null = null;
+  firewallCategoryResource: FirewallCategoryResource | null = null;
   macroRecorder: MacroRecorder | null = null;
   arpResource: ArpTableResource | null = null;
   firewallLogResource: FirewallLogResource | null = null;
@@ -282,6 +284,7 @@ class OPNSenseMCPServer implements ToolContext {
     this.interfaceGroupResource = new InterfaceGroupResource(client);
     this.haproxyResource = new HAProxyResource(client);
     this.firewallAliasResource = new FirewallAliasResource(client);
+    this.firewallCategoryResource = new FirewallCategoryResource(client);
     this.arpResource = new ArpTableResource(client);
     this.firewallLogResource = new FirewallLogResource(client);
     this.interfaceConfigResource = new InterfaceConfigResource(client);

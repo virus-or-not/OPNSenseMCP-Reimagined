@@ -17,6 +17,8 @@ import { OPNSenseAPIError } from '../../src/api/client.js';
 const UUID = '0b6c1a52-1f0e-4c38-9a1d-6f1e2d3c4b5a';
 const OTHER = '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a';
 const GW_UUID = '6c6bb70e-0180-4426-9b9a-3d00ce4b6839';
+const CAT_A = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa';
+const CAT_B = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb';
 
 let api: http.Server;
 let client: Client;
@@ -36,6 +38,10 @@ function answer(url: string): unknown {
   if (url.endsWith('/routing/settings/add_gateway')) return { result: 'saved', uuid: OTHER };
   if (url.includes('/routing/settings/del_gateway/')) return { result: 'deleted' };
   if (url.endsWith('/routing/settings/reconfigure')) return { status: 'ok' };
+  if (url.endsWith('/firewall/category/add_item')) return { result: 'saved', uuid: 'cccccccc-3333-4333-8333-cccccccccccc' };
+  if (url.endsWith('/firewall/category/search_item')) {
+    return { rows: [{ uuid: CAT_A, name: 'Lab egress', color: '', auto: '0' }, { uuid: CAT_B, name: 'Lab isolation', color: '', auto: '0' }] };
+  }
   return {};
 }
 
@@ -125,6 +131,32 @@ describe('update_firewall_rule: new fields', () => {
   it('an empty gateway removes policy routing', async () => {
     await call('update_firewall_rule', { uuid: UUID, gateway: '' });
     expect(bodies['/api/firewall/filter/setRule'].rule).toEqual({ gateway: '' });
+  }, 30000);
+});
+
+describe('categories on rules', () => {
+  it('create_firewall_rule sends categories (by name) as uuids in `categories`', async () => {
+    await call('create_firewall_rule', { ...base, categories: ['lab egress', CAT_B] });
+    const rule = bodies['/api/firewall/filter/addRule'].rule;
+    expect(rule.categories).toBe(`${CAT_A},${CAT_B}`);
+    expect(rule).not.toHaveProperty('category');
+  }, 30000);
+
+  it('update_firewall_rule replaces categories; [] clears them', async () => {
+    await call('update_firewall_rule', { uuid: UUID, categories: ['Lab isolation'] });
+    expect(bodies['/api/firewall/filter/setRule'].rule).toEqual({ categories: CAT_B });
+    await call('update_firewall_rule', { uuid: UUID, categories: [] });
+    expect(bodies['/api/firewall/filter/setRule'].rule).toEqual({ categories: '' });
+  }, 30000);
+
+  it('refuses an unknown category and sends nothing', async () => {
+    expect(await call('create_firewall_rule', { ...base, categories: ['Nope'] })).toMatch(/No category "Nope"/);
+    expect(bodies['/api/firewall/filter/addRule']).toBeUndefined();
+  }, 30000);
+
+  it('category tools: create posts add_item', async () => {
+    await call('create_firewall_category', { name: 'Management', color: '#1F6FEB' });
+    expect(bodies['/api/firewall/category/add_item']).toEqual({ category: { name: 'Management', color: '1f6feb', auto: '0' } });
   }, 30000);
 });
 

@@ -239,6 +239,13 @@
               "inet46"
             ],
             "default": "inet"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Category names or uuids (see list_firewall_categories); they must exist"
           }
         },
         "required": [
@@ -376,6 +383,13 @@
           "quick": {
             "type": "boolean",
             "description": "Quick: stop at first match"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Replace the categories with these names or uuids; [] removes all"
           }
         },
         "required": [
@@ -664,6 +678,82 @@
         },
         "required": [
           "alias"
+        ]
+      }
+    },
+    {
+      "name": "list_firewall_categories",
+      "description": "Firewall categories (name, color, uuid). Rules show their categories by uuid; list_firewall_rules also adds the names.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "create_firewall_category",
+      "description": "Create a firewall category (a label for grouping rules in the GUI; changes nothing in pf). Then assign it with create_firewall_rule / update_firewall_rule `categories`.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Category name (unique, no comma)"
+          },
+          "color": {
+            "type": "string",
+            "description": "Colour as 6 hex digits, with or without # (e.g. 1f6feb)"
+          },
+          "auto": {
+            "type": "boolean",
+            "description": "Mark as automatically created (normally false)"
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "update_firewall_category",
+      "description": "Rename or recolour a firewall category. A rename is applied by OPNsense everywhere the category is used.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Category name or uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "New name (no comma)"
+          },
+          "color": {
+            "type": "string",
+            "description": "New colour, 6 hex digits; \"\" removes it"
+          },
+          "auto": {
+            "type": "boolean",
+            "description": "Automatically created flag"
+          }
+        },
+        "required": [
+          "category"
+        ]
+      }
+    },
+    {
+      "name": "delete_firewall_category",
+      "description": "Delete a firewall category. OPNsense refuses while any rule, NAT entry or alias still uses it: remove it from those first (update_firewall_rule categories).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "category": {
+            "type": "string",
+            "description": "Category name or uuid"
+          }
+        },
+        "required": [
+          "category"
         ]
       }
     },
@@ -4060,6 +4150,7 @@
     "find_firewall_rules",
     "list_firewall_aliases",
     "get_firewall_alias",
+    "list_firewall_categories",
     "create_backup",
     "list_backups",
     "test_connection",
@@ -4163,6 +4254,10 @@
     "create_firewall_alias",
     "update_firewall_alias",
     "delete_firewall_alias",
+    "list_firewall_categories",
+    "create_firewall_category",
+    "update_firewall_category",
+    "delete_firewall_category",
     "create_backup",
     "list_backups",
     "restore_backup",
@@ -4324,6 +4419,10 @@
     "create_firewall_alias",
     "update_firewall_alias",
     "delete_firewall_alias",
+    "list_firewall_categories",
+    "create_firewall_category",
+    "update_firewall_category",
+    "delete_firewall_category",
     "create_backup",
     "list_backups",
     "restore_backup",
@@ -4535,6 +4634,18 @@
         "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
       },
       "delete_firewall_alias": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "list_firewall_categories": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "create_firewall_category": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "update_firewall_category": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "delete_firewall_category": {
         "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
       },
       "create_backup": {
@@ -5042,6 +5153,18 @@
       },
       "delete_firewall_alias": {
         "error": "MCP error -32600: MCP error -32600: Tool 'delete_firewall_alias' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+      },
+      "list_firewall_categories": {
+        "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
+      },
+      "create_firewall_category": {
+        "error": "MCP error -32600: MCP error -32600: Tool 'create_firewall_category' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+      },
+      "update_firewall_category": {
+        "error": "MCP error -32600: MCP error -32600: Tool 'update_firewall_category' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
+      },
+      "delete_firewall_category": {
+        "error": "MCP error -32600: MCP error -32600: Tool 'delete_firewall_category' is unavailable: server is running in read-only mode (OPNSENSE_READ_ONLY=true)."
       },
       "create_backup": {
         "error": "MCP error -32603: MCP error -32603: OPNsense client not initialized. Use configure tool first."
@@ -5575,6 +5698,24 @@
       },
       "delete_firewall_alias": {
         "error": "MCP error -32600: MCP error -32600: alias is required"
+      },
+      "list_firewall_categories": {
+        "isError": false,
+        "content": [
+          {
+            "type": "text",
+            "text": "[]"
+          }
+        ]
+      },
+      "create_firewall_category": {
+        "error": "MCP error -32600: MCP error -32600: name is required"
+      },
+      "update_firewall_category": {
+        "error": "MCP error -32600: MCP error -32600: category is required"
+      },
+      "delete_firewall_category": {
+        "error": "MCP error -32600: MCP error -32600: category is required"
       },
       "create_backup": {
         "error": "MCP error -32603: MCP error -32603: Backup manager not enabled."

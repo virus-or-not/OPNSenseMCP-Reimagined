@@ -134,6 +134,11 @@ export const TOOL_MIN_VERSIONS: Readonly<Record<string, string>> = {
   delete_gateway: '24.1',
   // firewall/filter/move_rule_before: MVC rule ordering
   move_firewall_rule: '24.7',
+  // firewall/category MVC API
+  list_firewall_categories: '21.1',
+  create_firewall_category: '21.1',
+  update_firewall_category: '21.1',
+  delete_firewall_category: '21.1',
   list_gateway_groups: '26.7',
   create_gateway_group: '26.7',
   update_gateway_group: '26.7',

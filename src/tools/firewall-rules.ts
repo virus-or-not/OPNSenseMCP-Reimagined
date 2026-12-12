@@ -20,6 +20,13 @@ function ipProtocol(value: unknown): string {
   return v;
 }
 
+/** A list argument: array of strings, or one comma-separated string. */
+function stringList(value: unknown, name: string): string[] {
+  if (Array.isArray(value)) return value.map(v => String(v).trim()).filter(Boolean);
+  if (typeof value === 'string') return value.split(',').map(v => v.trim()).filter(Boolean);
+  throw new McpError(ErrorCode.InvalidParams, `${name} must be a list of names or uuids`);
+}
+
 /** Rule sequence: an integer 1-999999 (OPNsense FilterSequenceField). */
 function sequenceValue(value: unknown): string {
   const n = Number(value);
@@ -41,7 +48,13 @@ export const firewallRulesTools: ToolEntry[] = [
     },
     handler: async (ctx, args) => {
       await ctx.ensureInitialized();
-      const rules = await ctx.firewallRuleResource!.list();
+      const rules: any[] = await ctx.firewallRuleResource!.list();
+      const names = await ctx.firewallCategoryResource!.names().catch(() => null);
+      if (names) {
+        for (const r of rules) {
+          r.categoryNames = String(r.category ?? '').split(',').filter(Boolean).map((u: string) => names.get(u) ?? u);
+        }
+      }
       return {
         content: [{
           type: 'text',
@@ -108,7 +121,8 @@ export const firewallRulesTools: ToolEntry[] = [
           sequence: { type: 'number', description: 'Evaluation position among rules of the same kind (interface/group/floating): lower is evaluated first. Omit to append after the last rule (OPNsense uses highest + 100). Check list_firewall_rule_order first; to place a rule right before an existing one, create it and then use move_firewall_rule.' },
           log: { type: 'boolean', description: 'Log packets matching this rule', default: false },
           quick: { type: 'boolean', description: 'Quick: stop evaluating at the first match (OPNsense default). false = last match wins', default: true },
-          ipprotocol: { type: 'string', description: 'Address family', enum: ['inet', 'inet6', 'inet46'], default: 'inet' }
+          ipprotocol: { type: 'string', description: 'Address family', enum: ['inet', 'inet6', 'inet46'], default: 'inet' },
+          categories: { type: 'array', items: { type: 'string' }, description: 'Category names or uuids (see list_firewall_categories); they must exist' }
         },
         required: ['action', 'interface', 'direction', 'protocol', 'source', 'destination']
       }
@@ -144,7 +158,8 @@ export const firewallRulesTools: ToolEntry[] = [
           gateway: args.gateway === undefined ? '' : String(args.gateway).trim(),
           log: args.log === undefined ? '0' : strictFlag(args.log, 'log'),
           quick: args.quick === undefined ? '1' : strictFlag(args.quick, 'quick'),
-          ...(args.sequence === undefined ? {} : { sequence: sequenceValue(args.sequence) })
+          ...(args.sequence === undefined ? {} : { sequence: sequenceValue(args.sequence) }),
+          category: args.categories === undefined ? '' : await ctx.firewallCategoryResource!.toUuids(stringList(args.categories, 'categories'))
         });
 
         return {
@@ -243,7 +258,8 @@ export const firewallRulesTools: ToolEntry[] = [
           ipprotocol: { type: 'string', description: 'New address family', enum: ['inet', 'inet6', 'inet46'] },
           gateway: { type: 'string', description: 'Policy-routing gateway name or group; empty string removes it (routing table default)' },
           sequence: { type: 'number', description: 'New evaluation position (lower first, among rules of the same kind). Prefer move_firewall_rule to place a rule before another one.' },
-          quick: { type: 'boolean', description: 'Quick: stop at first match' }
+          quick: { type: 'boolean', description: 'Quick: stop at first match' },
+          categories: { type: 'array', items: { type: 'string' }, description: 'Replace the categories with these names or uuids; [] removes all' }
         },
         required: ['uuid']
       }
@@ -308,6 +324,9 @@ export const firewallRulesTools: ToolEntry[] = [
         }
         if (args.quick !== undefined) {
           updates.quick = strictFlag(args.quick, 'quick');
+        }
+        if (args.categories !== undefined) {
+          updates.categories = await ctx.firewallCategoryResource!.toUuids(stringList(args.categories, 'categories'));
         }
 
         await ctx.firewallRuleResource!.update(args.uuid as string, updates);

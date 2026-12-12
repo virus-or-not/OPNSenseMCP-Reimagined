@@ -13,6 +13,7 @@ import type { DhcpLeaseResource } from '../resources/services/dhcp/leases.js';
 import type { DnsBlocklistResource } from '../resources/services/dns/blocklist.js';
 import type { HAProxyResource } from '../resources/services/haproxy/index.js';
 import type { FirewallAliasResource } from '../resources/firewall/alias.js';
+import type { FirewallCategoryResource } from '../resources/firewall/category.js';
 import type { MacroRecorder } from '../macro/index.js';
 import type { ArpTableResource } from '../resources/network/arp.js';
 import type { FirewallLogResource } from '../resources/diagnostics/firewall-log.js';
@@ -64,6 +65,7 @@ export interface ToolContext {
   interfaceGroupResource: InterfaceGroupResource | null;
   haproxyResource: HAProxyResource | null;
   firewallAliasResource: FirewallAliasResource | null;
+  firewallCategoryResource: FirewallCategoryResource | null;
   macroRecorder: MacroRecorder | null;
   arpResource: ArpTableResource | null;
   firewallLogResource: FirewallLogResource | null;
